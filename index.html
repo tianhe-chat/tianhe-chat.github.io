@@ -113,6 +113,8 @@ body.dark .me-bar .dl:hover{background:#27313d}
   border:1px solid #e4e4e4;
 }
 .msg.me .bubble{background:var(--green);border-color:#84d95c}
+.msg.me .bubble.bad,.mcol .bubble.bad{background:#ffe3e3;border-color:#f3b0b0}
+.badge-fail{display:block;font-size:11px;color:#c0392b;margin-top:4px}
 .msg .bavatar{font-size:12px}
 .empty-chat{
   flex:1;display:flex;align-items:center;justify-content:center;
@@ -301,8 +303,8 @@ body.dark .sw{background:#2a323d;color:#c8d0dd}
   <div class="modal">
     <div class="mhd"><h2>GitHub 登录</h2><button class="x" data-close>×</button></div>
     <div class="mbd">
-      <p>去 GitHub 生成一个 <b>read:user</b> 令牌（页面里的 Note 和 read:user 已经帮你填好），复制粘贴进来，验证通过就登录。</p>
-      <p style="margin-top:6px"><a class="inline" href="https://github.com/settings/tokens/new?scopes=read:user&description=%E5%A4%A9%E6%B2%B3%E8%81%8A%E5%A4%A9" target="_blank" rel="noopener">打开 GitHub 令牌页面 →</a></p>
+      <p>去 GitHub 生成一个勾了 <b>read:user</b> 和 <b>public_repo</b> 的令牌（页面里已经帮你选好），复制粘贴进来，验证通过就登录。勾上 public_repo 后，消息才会真正发到 GitHub 后端。</p>
+      <p style="margin-top:6px"><a class="inline" href="https://github.com/settings/tokens/new?scopes=read:user,public_repo&description=%E5%A4%A9%E6%B2%B3%E8%81%8A%E5%A4%A9" target="_blank" rel="noopener">打开 GitHub 令牌页面 →</a></p>
       <input type="password" id="ghTok" placeholder="ghp_… 或 github_pat_…" autocomplete="off" spellcheck="false">
       <div class="err" id="ghErr"></div>
     </div>
@@ -470,13 +472,17 @@ function toast(m){
 /* ============================================================
    登录
    ============================================================ */
+function ghScopes(r){
+  try{ return (r.headers && r.headers.get && r.headers.get('x-oauth-scopes')) || ''; }catch(e){ return ''; }
+}
 function ghWhoAmI(token){
   return fetch('https://api.github.com/user', {
     headers: { 'Authorization':'Bearer ' + token, 'Accept':'application/vnd.github+json' }
   }).then(function(r){
     if(r.status === 401) throw new Error('令牌无效或已过期');
     if(!r.ok) throw new Error('GitHub 返回 ' + r.status);
-    return r.json();
+    var sc = ghScopes(r);
+    return r.json().then(function(j){ j.__scopes = sc; return j; });
   });
 }
 
@@ -498,11 +504,14 @@ $('ghDo').onclick = async function(){
   btn.disabled = true; btn.textContent = '验证中…';
   try{
     var u = await ghWhoAmI(tok);
-    ST.me = { login:u.login, name:u.name || u.login, avatar:u.avatar_url || '', token:tok };
+    ST.me = { login:u.login, name:u.name || u.login, avatar:u.avatar_url || '', token:tok, scopes: u.__scopes || '' };
     save();
     $('mGh').classList.remove('on');
     enterApp();
     toast('已登录 GitHub @' + u.login);
+    if(ST.me.scopes && !/public_repo|\brepo\b/.test(ST.me.scopes)){
+      setTimeout(function(){ toast('令牌里没勾 public_repo：能看消息，但发不出去'); }, 2000);
+    }
   }catch(e){
     err.textContent = '登录失败：' + (e.message || e);
   }finally{
@@ -644,6 +653,11 @@ function openChat(id){
   if(!c) return;
   curId = id; ST.cur = id;
   c.unread = 0; save();
+  if(c.cloud && ST.me && ST.me.token){
+    cloudOpen(c).catch(function(e){
+      cloudWarn('连不上后端：' + (e.message || e));
+    });
+  }
   $('app').classList.add('chatting');
   $('tName').textContent = c.nm;
   $('tSub').textContent = c.sub || '';
@@ -658,10 +672,21 @@ function bubbleTime(tm){
   return '<div class="tstamp">' + esc(tm) + '</div>';
 }
 
+function friendByLogin(login){
+  var l = String(login||'').toLowerCase();
+  for(var i=0;i<ST.friends.length;i++) if(String(ST.friends[i].login||'').toLowerCase() === l) return ST.friends[i];
+  return null;
+}
 function senderOf(c, m){
   if(m.fid){
     var f = friendById(m.fid);
     if(f) return f;
+  }
+  if(m.flogin){
+    var g = friendByLogin(m.flogin);
+    if(g) return g;
+    var nm = m.who || m.flogin;
+    return { nm: nm, av: nm.slice(0,1).toUpperCase(), color: '#5b6b7c' };
   }
   return { nm: m.who || c.nm, av: c.av, color: c.color, avatar: c.avatar || '' };
 }
@@ -687,9 +712,10 @@ function renderMsgs(){
       bg = s.avatar ? '' : 'background:' + (s.color || '#9aa5b1');
       inner = avaInner(s);
     }
+    var bcls = 'bubble' + (m.fail ? ' bad' : '');
     var body = grp
-      ? '<div class="mcol"><div class="who">' + esc(senderOf(c,m).nm) + '</div><div class="bubble">' + esc(m.t) + '</div></div>'
-      : '<div class="bubble">' + esc(m.t) + '</div>';
+      ? '<div class="mcol"><div class="who">' + esc(senderOf(c,m).nm) + '</div><div class="' + bcls + '">' + esc(m.t) + '</div></div>'
+      : '<div class="' + bcls + '">' + esc(m.t) + (m.fail ? '<span class="badge-fail">发送失败</span>' : '') + '</div>';
     return '<div class="msg ' + (m.me?'me':'') + '">' +
       '<div class="ava bavatar" style="' + bg + '">' + inner + '</div>' + body +
       '</div>';
@@ -701,17 +727,35 @@ $('backBtn').onclick = function(){
   $('app').classList.remove('chatting');
 };
 
-function sendMsg(){
+async function sendMsg(){
   var inp = $('rInput');
   var txt = inp.value.trim();
   if(!txt) { inp.focus(); return; }
   var c = chatById(curId);
   if(!c) return;
-  c.msgs.push({ me:true, t:txt, tm:nowHM() });
+  var entry = { me:true, t:txt, tm:nowHM() };
+  c.msgs.push(entry);
   inp.value = '';
   save(); renderMsgs(); renderList();
 
-  /* 假回复：对方“正在输入…”然后回一句（群里随机挑一个成员来回） */
+  /* 真实后端：发到 GitHub（这个会话是一个 Issue，消息是评论） */
+  if(c.cloud && ST.me && ST.me.token){
+    try{
+      var res = await cloudSend(c, txt);
+      entry.cid = res.id;
+      entry.tm = res.tm || entry.tm;
+      save();
+      if(curId === c.id) renderMsgs();
+    }catch(e){
+      entry.fail = true;
+      save();
+      if(curId === c.id) renderMsgs();
+      toast('没发出去：' + (e.message || e) + '（去「设置」看看令牌有没有勾 public_repo）');
+    }
+    return;
+  }
+
+  /* 本地演示：假回复，对方“正在输入…”然后回一句（群里随机挑一个成员来回） */
   var who = null;
   if(c.type === 'group' && c.members && c.members.length){
     var ms = c.members.map(friendById).filter(Boolean);
@@ -738,6 +782,142 @@ $('sendBtn').onclick = sendMsg;
 $('rInput').addEventListener('keydown', function(e){
   if((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); sendMsg(); }
 });
+
+/* ============================================================
+   真实后端（GitHub Issues）
+   - 仓库：tianhe-chat/tianhe-chat-data
+   - 私聊 / 群聊 = 一个 Issue，消息 = 评论
+   - 标题：[DM] a|b（两人登录名小写排序）  或  [G] 群ID
+   - 正文里藏一行 <!-- thc {"type":..,"members":[..],"name":..} -->
+   ============================================================ */
+var CLOUD = { repo: 'tianhe-chat/tianhe-chat-data' };
+var cloudWarned = 0;
+function cloudWarn(m){
+  var now = Date.now();
+  if(now - cloudWarned < 8000) return;
+  cloudWarned = now;
+  toast(m);
+}
+
+function ghApi(path, opt){
+  opt = opt || {};
+  var h = { 'Accept': 'application/vnd.github+json' };
+  if(ST.me && ST.me.token) h['Authorization'] = 'Bearer ' + ST.me.token;
+  if(opt.body) h['Content-Type'] = 'application/json';
+  return fetch('https://api.github.com' + path, {
+    method: opt.method || 'GET',
+    headers: h,
+    body: opt.body ? JSON.stringify(opt.body) : undefined
+  });
+}
+
+function hmOf(iso){
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return '';
+  return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+}
+
+function cloudTitle(c){
+  if(c.type === 'group') return '[G] ' + c.id;
+  var a = String(ST.me.login).toLowerCase();
+  var b = String(c.flogin || '').toLowerCase();
+  return '[DM] ' + [a, b].sort().join('|');
+}
+
+function cloudMeta(c){
+  if(c.type === 'group'){
+    var ms = [String(ST.me.login).toLowerCase()];
+    (c.members || []).forEach(function(id){
+      var f = friendById(id);
+      if(f && f.login && ms.indexOf(String(f.login).toLowerCase()) < 0) ms.push(String(f.login).toLowerCase());
+    });
+    return { type: 'group', members: ms, name: c.nm };
+  }
+  return { type: 'dm', members: cloudTitle(c).slice(5).split('|') };
+}
+
+/* 找到或创建一个会话对应的 Issue，记在 c.issue 上 */
+async function cloudEnsureIssue(c){
+  if(c.issue) return c.issue;
+  var title = cloudTitle(c);
+  var r = await ghApi('/repos/' + CLOUD.repo + '/issues?state=all&per_page=100');
+  if(!r.ok) throw new Error('后端返回 ' + r.status);
+  var arr = await r.json();
+  var found = null;
+  for(var i = 0; i < arr.length; i++){ if(arr[i].title === title && !arr[i].pull_request){ found = arr[i]; break; } }
+  if(found){ c.issue = found.number; save(); return found.number; }
+  var cr = await ghApi('/repos/' + CLOUD.repo + '/issues', {
+    method: 'POST',
+    body: { title: title, body: '<!-- thc ' + JSON.stringify(cloudMeta(c)) + ' -->' }
+  });
+  if(!cr.ok) throw new Error('创建会话失败 ' + cr.status);
+  var j = await cr.json();
+  c.issue = j.number; save();
+  return j.number;
+}
+
+async function cloudOpen(c){
+  await cloudEnsureIssue(c);
+  await cloudPullChat(c);
+}
+
+/* 发一条消息：写 Issue 评论 */
+async function cloudSend(c, txt){
+  var n = await cloudEnsureIssue(c);
+  var r = await ghApi('/repos/' + CLOUD.repo + '/issues/' + n + '/comments', {
+    method: 'POST', body: { body: txt }
+  });
+  if(!r.ok) throw new Error('发送失败 ' + r.status);
+  var j = await r.json();
+  return { id: j.id, tm: hmOf(j.created_at) };
+}
+
+/* 拉一个会话的评论，把新出现的追加进来 */
+async function cloudPullChat(c){
+  if(!c.issue) return 0;
+  var r = await ghApi('/repos/' + CLOUD.repo + '/issues/' + c.issue + '/comments?per_page=100');
+  if(!r.ok) throw new Error('拉消息失败 ' + r.status);
+  var arr = await r.json();
+  var have = {};
+  c.msgs.forEach(function(m){ if(m.cid) have[m.cid] = 1; });
+  var myLogin = String(ST.me.login).toLowerCase();
+  var added = 0;
+  arr.forEach(function(cm){
+    if(have[cm.id]) return;
+    var login = (cm.user && cm.user.login) || '?';
+    var mine = String(login).toLowerCase() === myLogin;
+    var who = mine ? (ST.me.name || ST.me.login) : login;
+    c.msgs.push({
+      cid: cm.id, me: mine, t: cm.body || '', tm: hmOf(cm.created_at),
+      who: who, flogin: login
+    });
+    added++;
+  });
+  if(added){
+    if(c.id !== curId) c.unread = (c.unread || 0) + added;
+    save();
+    if(c.id === curId) renderMsgs();
+    renderList();
+  }
+  return added;
+}
+
+/* 定时轮询：当前会话每 6 秒拉一次；其他真实会话每 24 秒扫一次收未读 */
+var cloudTick = 0;
+setInterval(function(){
+  if(!ST.me || !ST.me.token) return;
+  if($('app').classList.contains('hide')) return;
+  cloudTick++;
+  var c = chatById(curId);
+  if(c && c.cloud){
+    cloudPullChat(c).catch(function(e){ cloudWarn('后端连不上：' + (e.message || e)); });
+  }
+  if(cloudTick % 4 === 0){
+    ST.chats.forEach(function(x){
+      if(x.cloud && x.issue && x.id !== curId) cloudPullChat(x).catch(function(){});
+    });
+  }
+}, 6000);
 
 /* ============================================================
    好友系统：会话 / 好友 两个 tab；好友面板的 ⋮ 菜单
@@ -794,10 +974,10 @@ function chatWithFriend(f){
   var c = ST.chats.filter(function(x){ return x.fid === f.id || (!x.type && x.nm === f.nm); })[0];
   if(!c){
     c = { id: uid('c'), fid: f.id, nm: f.nm, sub: '@' + f.login, color: f.color, av: f.av, unread: 0,
-      msgs: [ { me:false, t:'嗨，我是' + f.nm + '。', tm: nowHM() } ],
-      replies: ['收到～', '好嘞', '这个我看看'] };
+      cloud: true, flogin: f.login,
+      msgs: [], replies: ['收到～', '好嘞', '这个我看看'] };
     ST.chats.unshift(c); save();
-  } else if(!c.fid){ c.fid = f.id; save(); }
+  } else if(!c.fid || !c.cloud){ c.fid = f.id; c.cloud = true; c.flogin = f.login; save(); }
   setTab('chat'); openChat(c.id);
 }
 
@@ -885,6 +1065,7 @@ $('grpGo').onclick = function(){
   var nm = $('grpName').value.trim() || (fs.slice(0,3).map(function(f){ return f.nm; }).join('、') + ' 的群');
   var g = {
     id: uid('g'), type: 'group', nm: nm.slice(0,20), sub: fs.length + ' 人',
+    cloud: true,
     members: fs.map(function(f){ return f.id; }), color: '#7c5cff', av: '群', unread: 0,
     msgs: [ { me:false, who:'系统', t:'群聊已创建，成员：' + fs.map(function(f){ return f.nm; }).join('、'), tm: nowHM() } ]
   };
