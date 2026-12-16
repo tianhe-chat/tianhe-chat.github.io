@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>天河聊天 · GitHub 登录</title>
+<meta name="theme-color" content="#ededed">
+<style>
+:root{
+  --bg:#ededed; --side:#f7f7f7; --card:#fff;
+  --ink:#14171c; --ink2:#3d434e; --muted:#8a9099;
+  --line:#dcdcdc; --green:#95ec69; --green2:#7ed957; --blue:#3a8ee6;
+  --r:6px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--ink);font-size:14px;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,textarea{font:inherit;color:inherit;outline:none}
+
+/* ============ 登录页 ============ */
+.gate{
+  position:fixed;inset:0;z-index:100;background:#fff;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;
+}
+.gate .logo{
+  width:84px;height:84px;border-radius:14px;background:#15181d;color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;
+}
+.gate h1{font-size:22px;font-weight:800;letter-spacing:1px}
+.gate p{font-size:12.5px;color:var(--muted);text-align:center;line-height:1.8}
+.gate .ghbtn{
+  margin-top:10px;display:flex;align-items:center;gap:8px;
+  background:#15181d;color:#fff;padding:12px 26px;border-radius:8px;
+  font-size:14px;font-weight:700;
+}
+.gate .ghbtn:hover{background:#000}
+.gate .ghbtn svg{width:18px;height:18px}
+
+/* ============ 主界面 ============ */
+.app{display:flex;height:100vh;overflow:hidden}
+.hide{display:none !important}
+
+/* 左：会话列表 */
+.side{
+  width:300px;flex:0 0 300px;background:var(--side);
+  border-right:1px solid var(--line);display:flex;flex-direction:column;
+}
+.me-bar{
+  display:flex;align-items:center;gap:10px;padding:14px 14px 12px;
+  border-bottom:1px solid var(--line);
+}
+.ava{
+  width:40px;height:40px;flex:0 0 40px;border-radius:4px;background:#9aa5b1;color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;
+  overflow:hidden;position:relative;
+}
+.ava img{width:100%;height:100%;object-fit:cover;display:block}
+.ava.sm{width:34px;height:34px;flex-basis:34px;font-size:13px}
+.me-name{font-size:14px;font-weight:700}
+.me-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.me-bar .out{margin-left:auto;font-size:11.5px;color:var(--muted)}
+.me-bar .out:hover{color:#c0392b}
+.search{padding:10px 12px}
+.search input{
+  width:100%;background:#fff;border:1px solid var(--line);border-radius:6px;
+  padding:7px 10px;font-size:12.5px;
+}
+.chat-list{flex:1;overflow:auto}
+.chat-item{
+  display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;position:relative;
+}
+.chat-item:hover{background:#ececec}
+.chat-item.on{background:#dedede}
+.chat-item .cinfo{flex:1;min-width:0}
+.chat-item .crow{display:flex;align-items:baseline;gap:6px}
+.chat-item .cnm{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-item .ctm{margin-left:auto;font-size:11px;color:var(--muted);flex:0 0 auto}
+.chat-item .cprev{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+.chat-item .badge{
+  position:absolute;right:10px;bottom:14px;min-width:17px;height:17px;border-radius:9px;
+  background:#fa5151;color:#fff;font-size:10.5px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;padding:0 5px;
+}
+
+/* 右：聊天窗口 */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+.theader{
+  display:flex;align-items:center;gap:10px;padding:12px 18px;
+  border-bottom:1px solid var(--line);background:var(--bg);
+}
+.theader .back{display:none;font-size:20px;padding:0 6px 0 0;line-height:1}
+.theader .tname{font-size:15px;font-weight:700}
+.theader .tsub{font-size:11.5px;color:var(--muted);margin-left:4px}
+.msgs{flex:1;overflow:auto;padding:14px 16px}
+.tstamp{text-align:center;font-size:11px;color:var(--muted);margin:8px 0}
+.msg{display:flex;gap:8px;margin:10px 0;align-items:flex-start}
+.msg.me{flex-direction:row-reverse}
+.bubble{
+  max-width:min(62%,520px);padding:9px 12px;border-radius:5px;background:#fff;
+  font-size:14px;line-height:1.65;position:relative;white-space:pre-wrap;word-break:break-word;
+  border:1px solid #e4e4e4;
+}
+.msg.me .bubble{background:var(--green);border-color:#84d95c}
+.msg .bavatar{font-size:12px}
+.empty-chat{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  color:var(--muted);font-size:13px;
+}
+.typing{font-size:12px;color:var(--muted);padding:0 4px 6px}
+
+.composer{
+  border-top:1px solid var(--line);background:#f7f7f7;padding:10px 14px;
+  display:flex;flex-direction:column;gap:8px;
+}
+.composer textarea{
+  width:100%;height:56px;resize:none;border:1px solid var(--line);border-radius:6px;
+  background:#fff;padding:8px 10px;font-size:14px;line-height:1.5;
+}
+.composer .cft{display:flex;justify-content:flex-end}
+.composer button{
+  background:var(--green2);color:#fff;font-weight:700;padding:8px 22px;border-radius:6px;font-size:13.5px;
+}
+.composer button:hover{filter:brightness(.96)}
+.composer button:disabled{opacity:.5}
+
+/* ============ 深色模式 ============ */
+body.dark{
+  --bg:#111418; --side:#161b21; --card:#1b2027;
+  --ink:#e8ecf3; --ink2:#b3bdc9; --muted:#7c8798; --line:#2a323d;
+}
+body.dark .gate{background:#111418}
+body.dark .chat-item:hover{background:#1d242c}
+body.dark .chat-item.on{background:#27313d}
+body.dark .search input{background:#111418}
+body.dark .bubble{background:#1e242c;border-color:#2a323d;color:#e8ecf3}
+body.dark .msg.me .bubble{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+body.dark .composer{background:#161b21}
+body.dark .composer textarea{background:#111418}
+body.dark .modal{background:#1b2027}
+body.dark .mbd input[type=password]{background:#111418}
+body.dark .set-row{border-color:#2a323d}
+
+/* ============ 设置 ============ */
+.set-me{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.set-me .ava{width:52px;height:52px;flex-basis:52px;font-size:20px}
+.set-name{font-size:15px;font-weight:800}
+.set-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.set-row{
+  display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--line);font-size:13.5px;
+}
+.set-row > span{flex:1;font-weight:600}
+.set-row input{
+  width:150px;border:1.5px solid var(--line);border-radius:6px;padding:7px 9px;font-size:13px;background:#fff;color:var(--ink);
+}
+.sw{
+  min-width:52px;padding:6px 12px;border-radius:6px;font-size:12.5px;font-weight:700;
+  background:#e4e7eb;color:var(--ink2);
+}
+.sw.on{background:#2f7d4f;color:#fff}
+.lk{font-size:12.5px;font-weight:700;color:#2f6fd0;padding:6px 10px}
+.lk.red{color:#c0392b}
+body.dark .lk.red{color:#ff7b86}
+body.dark .sw{background:#2a323d;color:#c8d0dd}
+
+/* ============ 弹窗 ============ */
+.mask{position:fixed;inset:0;background:rgba(15,18,23,.55);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+.mask.on{display:flex}
+.modal{background:#fff;width:100%;max-width:420px;border-radius:10px;overflow:auto}
+.mhd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center}
+.mhd h2{font-size:15px;font-weight:800}
+.mhd .x{margin-left:auto;font-size:20px;color:var(--muted);line-height:1;padding:0 4px}
+.mbd{padding:16px 18px}
+.mbd p{font-size:13px;line-height:1.85;color:var(--ink2)}
+.mbd a.inline{color:#2f6fd0;font-weight:700;text-decoration:none}
+.mbd input[type=password]{
+  width:100%;margin-top:12px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;
+}
+.mbd input[type=password]:focus{border-color:var(--ink)}
+.err{color:#c0392b;font-size:12.5px;font-weight:700;margin-top:8px;line-height:1.7}
+.mft{padding:12px 18px 16px;display:flex;justify-content:flex-end;gap:8px}
+.mft .cancel{color:var(--muted);font-size:13px;padding:8px 12px}
+.mft .ok{background:#15181d;color:#fff;padding:9px 20px;border-radius:6px;font-size:13px;font-weight:700}
+
+.toast{
+  position:fixed;left:50%;bottom:30px;transform:translate(-50%,16px);
+  background:rgba(20,23,28,.9);color:#fff;padding:9px 16px;border-radius:6px;
+  font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;z-index:300;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ============ 手机 ============ */
+@media (max-width:760px){
+  .side{width:100%;flex-basis:100%;border-right:0}
+  .main{display:none}
+  .app.chatting .side{display:none}
+  .app.chatting .main{display:flex}
+  .theader .back{display:block}
+  .bubble{max-width:74%}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ 登录页 ============ -->
+<div class="gate" id="gate">
+  <div class="logo">天</div>
+  <h1>天河聊天</h1>
+  <p>一个像微信 / QQ 的聊天界面<br>用 GitHub 账号登录，进来看看</p>
+  <button class="ghbtn" id="gateLogin">
+    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    用 GitHub 登录
+  </button>
+</div>
+
+<!-- ============ 主界面 ============ -->
+<div class="app hide" id="app">
+
+  <aside class="side">
+    <div class="me-bar">
+      <div class="ava" id="meAva">游</div>
+      <div>
+        <div class="me-name" id="meName">未登录</div>
+        <div class="me-sub" id="meSub">GitHub</div>
+      </div>
+      <button class="out" id="logoutBtn">退出</button>
+    </div>
+
+    <div class="search"><input id="q" placeholder="搜索会话"></div>
+    <div class="chat-list" id="chatList"></div>
+  </aside>
+
+  <section class="main" id="chatMain">
+    <div class="theader" id="theader">
+      <button class="back" id="backBtn">‹</button>
+      <span class="tname" id="tName">选择一个会话</span>
+      <span class="tsub" id="tSub"></span>
+    </div>
+    <div class="empty-chat" id="emptyChat">选一个会话，开始聊天</div>
+    <div class="msgs hide" id="msgs"></div>
+    <div class="typing hide" id="typing"></div>
+    <div class="composer hide" id="composer">
+      <textarea id="rInput" placeholder="输入消息…  Ctrl + Enter 发送"></textarea>
+      <div class="cft"><button id="sendBtn">发送</button></div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ============ GitHub 登录弹窗 ============ -->
+<div class="mask" id="mGh">
+  <div class="modal">
+    <div class="mhd"><h2>GitHub 登录</h2><button class="x" data-close>×</button></div>
+    <div class="mbd">
+      <p>去 GitHub 生成一个 <b>read:user</b> 令牌（页面里的 Note 和 read:user 已经帮你填好），复制粘贴进来，验证通过就登录。</p>
+      <p style="margin-top:6px"><a class="inline" href="https://github.com/settings/tokens/new?scopes=read:user&description=%E5%A4%A9%E6%B2%B3%E8%81%8A%E5%A4%A9" target="_blank" rel="noopener">打开 GitHub 令牌页面 →</a></p>
+      <input type="password" id="ghTok" placeholder="ghp_… 或 github_pat_…" autocomplete="off" spellcheck="false">
+      <div class="err" id="ghErr"></div>
+    </div>
+    <div class="mft">
+      <button class="cancel" data-close>取消</button>
+      <button class="ok" id="ghDo">验证并登录</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 设置 ============ -->
+<div class="mask" id="mSet">
+  <div class="modal">
+    <div class="mhd"><h2>设置</h2><button class="x" data-close>×</button></div>
+    <div class="mbd">
+      <div class="set-me">
+        <div class="ava" id="setAva">游</div>
+        <div>
+          <div class="set-name" id="setName">—</div>
+          <div class="set-sub" id="setLogin">—</div>
+        </div>
+      </div>
+      <div class="set-row"><span>显示名称</span><input id="setNick" maxlength="16" placeholder="昵称"></div>
+      <div class="set-row"><span>深色模式</span><button class="sw" id="swDark">关</button></div>
+      <div class="set-row"><span>清空聊天记录</span><button class="lk" id="setClear">清空</button></div>
+      <div class="set-row"><span>退出 GitHub 登录</span><button class="lk red" id="setLogout">退出</button></div>
+    </div>
+    <div class="mft"><button class="cancel" data-close>关闭</button><button class="ok" id="setSave">保存</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   数据：会话 / 消息（存在浏览器 localStorage 里）
+   ============================================================ */
+var LSKEY = 'tianhe_chat_v1';
+var $ = function(id){ return document.getElementById(id); };
+
+function nowHM(){ var d=new Date(); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function uid(p){ return p + Math.random().toString(36).slice(2,8); }
+
+/* 演示用的几个会话（假好友） */
+function defaultChats(){
+  return [
+    { id:'c1', nm:'天河论坛', sub:'公告', color:'#1f7a4f', av:'坛', unread:1,
+      msgs:[
+        { me:false, t:'欢迎来到天河论坛 👋', tm:'11:02' },
+        { me:false, t:'新帖、回复都发在 GitHub Issues 里，有空来逛逛。', tm:'11:02' }
+      ],
+      replies:['论坛里又有人发帖了，去看看？','这条我帮你转到帖子里了。','收到～'] },
+    { id:'c2', nm:'小语', sub:'小语编程助手', color:'#2f6fd0', av:'语', unread:0,
+      msgs:[ { me:false, t:'嗨，我是小语。写中文代码的事情可以问我。', tm:'11:20' } ],
+      replies:['这事儿用小语写的话，三行就够了。','试试「打印 “你好”」？','嗯嗯，说得对。'] },
+    { id:'c3', nm:'MC 红石交流群', sub:'6 人', color:'#7c5cff', av:'群', unread:0,
+      msgs:[
+        { me:false, t:'老铁：红石中继器的档位怎么调？', tm:'12:01' },
+        { me:false, t:'创客：右键点一下就是一档，最多四档 1～4。', tm:'12:03' }
+      ],
+      replies:['哈哈哈哈确实','来个截图看看','这个想法不错，回头我也试试'] },
+    { id:'c4', nm:'天河开发者', sub:'工作台', color:'#e5a03d', av:'开', unread:0,
+      msgs:[ { me:false, t:'写好的项目可以点「上传」推到 GitHub。', tm:'13:10' } ],
+      replies:['云端仓库我已经建好了。','记得先 + 签名，再打包。'] },
+    { id:'c5', nm:'山水创客', sub:'我', color:'#e5484d', av:'山', unread:0,
+      msgs:[ { me:false, t:'（这是你自己的文件传输助手）', tm:'13:30' } ],
+      replies:['收到'] }
+  ];
+}
+
+var ST = load();
+function load(){
+  try{
+    var d = JSON.parse(localStorage.getItem(LSKEY)||'null');
+    if(d && d.chats) return d;
+  }catch(e){}
+  return { me:null, chats:defaultChats(), cur:null, dark:false };
+}
+function save(){ try{ localStorage.setItem(LSKEY, JSON.stringify(ST)); }catch(e){} }
+
+var curId = null;
+
+/* ============================================================
+   toast
+   ============================================================ */
+var toastTimer = null;
+function toast(m){
+  var t = $('toast'); t.textContent = m; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('on'); }, 1800);
+}
+
+/* ============================================================
+   登录
+   ============================================================ */
+function ghWhoAmI(token){
+  return fetch('https://api.github.com/user', {
+    headers: { 'Authorization':'Bearer ' + token, 'Accept':'application/vnd.github+json' }
+  }).then(function(r){
+    if(r.status === 401) throw new Error('令牌无效或已过期');
+    if(!r.ok) throw new Error('GitHub 返回 ' + r.status);
+    return r.json();
+  });
+}
+
+function openLogin(){
+  $('ghTok').value = '';
+  $('ghErr').textContent = '';
+  $('mGh').classList.add('on');
+}
+
+$('gateLogin').onclick = openLogin;
+
+$('ghDo').onclick = async function(){
+  var tok = $('ghTok').value.trim();
+  var err = $('ghErr');
+  var btn = $('ghDo');
+  err.textContent = '';
+  if(!tok){ err.textContent = '先把 GitHub 令牌粘贴进来'; return; }
+  if(!/^(ghp_|github_pat_|gho_|ghu_)/.test(tok)){ err.textContent = '这不像 GitHub 令牌（应以 ghp_ 或 github_pat_ 开头）'; return; }
+  btn.disabled = true; btn.textContent = '验证中…';
+  try{
+    var u = await ghWhoAmI(tok);
+    ST.me = { login:u.login, name:u.name || u.login, avatar:u.avatar_url || '', token:tok };
+    save();
+    $('mGh').classList.remove('on');
+    enterApp();
+    toast('已登录 GitHub @' + u.login);
+  }catch(e){
+    err.textContent = '登录失败：' + (e.message || e);
+  }finally{
+    btn.disabled = false; btn.textContent = '验证并登录';
+  }
+};
+
+function logout(){
+  if(!confirm('退出 GitHub 登录？')) return;
+  ST.me = null; save();
+  $('app').classList.add('hide');
+  $('gate').classList.remove('hide');
+}
+
+/* ============================================================
+   设置：点自己的头像弹出来
+   ============================================================ */
+function applyDark(){
+  document.body.classList.toggle('dark', !!ST.dark);
+}
+
+function openSettings(){
+  if(!ST.me) return;
+  var m = ST.me;
+  var sa = $('setAva');
+  if(m.avatar) sa.innerHTML = '<img src="' + esc(m.avatar) + '" alt="">';
+  else sa.textContent = (m.name || 'U').slice(0,1).toUpperCase();
+  $('setName').textContent = m.name;
+  $('setLogin').textContent = '@' + m.login;
+  $('setNick').value = m.name;
+  var on = !!ST.dark;
+  $('swDark').textContent = on ? '开' : '关';
+  $('swDark').classList.toggle('on', on);
+  $('mSet').classList.add('on');
+}
+
+$('meAva').onclick = openSettings;
+$('meName').onclick = openSettings;
+
+$('swDark').onclick = function(){
+  ST.dark = !ST.dark;
+  applyDark();
+  this.textContent = ST.dark ? '开' : '关';
+  this.classList.toggle('on', !!ST.dark);
+};
+
+$('setSave').onclick = function(){
+  var nk = $('setNick').value.trim();
+  if(nk && ST.me){ ST.me.name = nk.slice(0,16); }
+  save();
+  renderMe();
+  if(curId) renderMsgs();
+  $('mSet').classList.remove('on');
+  toast('设置已保存');
+};
+
+$('setClear').onclick = function(){
+  if(!confirm('清空所有聊天记录？')) return;
+  ST.chats.forEach(function(c){ c.msgs = []; c.unread = 0; });
+  save();
+  renderList();
+  if(curId) renderMsgs();
+  $('mSet').classList.remove('on');
+  toast('聊天记录已清空');
+};
+
+$('setLogout').onclick = function(){
+  $('mSet').classList.remove('on');
+  logout();
+};
+
+/* 启动时套用深色模式 */
+applyDark();
+
+function enterApp(){
+  $('gate').classList.add('hide');
+  $('app').classList.remove('hide');
+  renderMe();
+  renderList();
+  if(!ST.cur) ST.cur = ST.chats[0].id;
+  openChat(ST.cur);
+}
+
+function renderMe(){
+  var m = ST.me;
+  if(!m) return;
+  var av = $('meAva');
+  if(m.avatar){ av.innerHTML = '<img src="' + esc(m.avatar) + '" alt="">'; }
+  else av.textContent = (m.name || 'U').slice(0,1).toUpperCase();
+  $('meName').textContent = m.name;
+  $('meSub').textContent = '@' + m.login;
+}
+
+/* ============================================================
+   会话列表
+   ============================================================ */
+var searchQ = '';
+$('q').oninput = function(){ searchQ = this.value.trim().toLowerCase(); renderList(); };
+
+function lastMsg(c){ return c.msgs.length ? c.msgs[c.msgs.length-1] : null; }
+
+function renderList(){
+  var box = $('chatList');
+  var arr = ST.chats.filter(function(c){
+    return !searchQ || c.nm.toLowerCase().indexOf(searchQ) >= 0;
+  });
+  box.innerHTML = arr.map(function(c){
+    var lm = lastMsg(c);
+    var prev = lm ? (lm.me ? '我: ' : '') + lm.t : '';
+    return '<div class="chat-item ' + (c.id===curId?'on':'') + '" data-cid="' + c.id + '">' +
+      '<div class="ava" style="background:' + c.color + '">' + esc(c.av) + '</div>' +
+      '<div class="cinfo">' +
+        '<div class="crow"><span class="cnm">' + esc(c.nm) + '</span>' +
+        '<span class="ctm">' + (lm ? esc(lm.tm) : '') + '</span></div>' +
+        '<div class="cprev">' + esc(prev) + '</div>' +
+      '</div>' +
+      (c.unread ? '<span class="badge">' + (c.unread>99?'99+':c.unread) + '</span>' : '') +
+      '</div>';
+  }).join('') || '<div style="padding:20px;color:var(--muted);font-size:12.5px">没有找到会话</div>';
+}
+$('chatList').addEventListener('click', function(e){
+  var it = e.target.closest('[data-cid]');
+  if(!it) return;
+  openChat(it.dataset.cid);
+});
+
+/* ============================================================
+   聊天窗口
+   ============================================================ */
+function chatById(id){ for(var i=0;i<ST.chats.length;i++) if(ST.chats[i].id===id) return ST.chats[i]; return null; }
+
+function openChat(id){
+  var c = chatById(id);
+  if(!c) return;
+  curId = id; ST.cur = id;
+  c.unread = 0; save();
+  $('app').classList.add('chatting');
+  $('tName').textContent = c.nm;
+  $('tSub').textContent = c.sub || '';
+  $('emptyChat').classList.add('hide');
+  $('msgs').classList.remove('hide');
+  $('composer').classList.remove('hide');
+  renderMsgs();
+  renderList();
+}
+
+function bubbleTime(tm){
+  return '<div class="tstamp">' + esc(tm) + '</div>';
+}
+
+function renderMsgs(){
+  var c = chatById(curId);
+  if(!c) return;
+  var box = $('msgs');
+  box.innerHTML = c.msgs.map(function(m){
+    return '<div class="msg ' + (m.me?'me':'') + '">' +
+      '<div class="ava bavatar" style="' + (m.me && ST.me && ST.me.avatar ? '' : 'background:' + (m.me ? '#3a8ee6' : c.color)) + '">' +
+        (m.me && ST.me && ST.me.avatar ? '<img src="' + esc(ST.me.avatar) + '" alt="">' : esc(m.me ? (ST.me ? (ST.me.name||'我').slice(0,1) : '我') : c.av)) +
+      '</div>' +
+      '<div class="bubble">' + esc(m.t) + '</div>' +
+      '</div>';
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+$('backBtn').onclick = function(){
+  $('app').classList.remove('chatting');
+};
+
+function sendMsg(){
+  var inp = $('rInput');
+  var txt = inp.value.trim();
+  if(!txt) { inp.focus(); return; }
+  var c = chatById(curId);
+  if(!c) return;
+  c.msgs.push({ me:true, t:txt, tm:nowHM() });
+  inp.value = '';
+  save(); renderMsgs(); renderList();
+
+  /* 假回复：对方“正在输入…”然后回一句 */
+  $('typing').classList.remove('hide');
+  $('typing').textContent = c.nm + ' 正在输入…';
+  setTimeout(function(){
+    $('typing').classList.add('hide');
+    var pool = c.replies && c.replies.length ? c.replies : ['收到'];
+    var r = pool[Math.floor(Math.random()*pool.length)];
+    c.msgs.push({ me:false, t:r, tm:nowHM() });
+    save();
+    if(curId === c.id) renderMsgs();
+    else { c.unread = (c.unread||0) + 1; }
+    renderList();
+  }, 900 + Math.random()*600);
+}
+
+$('sendBtn').onclick = sendMsg;
+$('rInput').addEventListener('keydown', function(e){
+  if((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); sendMsg(); }
+});
+
+/* ============================================================
+   弹窗 / 初始
+   ============================================================ */
+document.querySelectorAll('.mask').forEach(function(m){
+  m.addEventListener('click', function(e){ if(e.target === m) m.classList.remove('on'); });
+  m.querySelectorAll('[data-close]').forEach(function(b){ b.onclick = function(){ m.classList.remove('on'); }; });
+});
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape') document.querySelectorAll('.mask.on').forEach(function(m){ m.classList.remove('on'); });
+});
+
+$('logoutBtn').onclick = logout;
+
+/* 启动：已经登录过就直接进 */
+if(ST.me && ST.me.token){
+  /* 静默复核一下令牌（401 才退出） */
+  ghWhoAmI(ST.me.token).then(function(u){
+    ST.me.login = u.login; ST.me.avatar = u.avatar_url || ST.me.avatar; save();
+    enterApp();
+  }).catch(function(e){
+    if(/令牌无效/.test(e.message || '')){ ST.me = null; save(); }
+    else enterApp();
+  });
+}
+</script>
+</body>
+</html>
