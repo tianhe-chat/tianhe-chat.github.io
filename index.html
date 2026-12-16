@@ -145,6 +145,36 @@ body.dark .modal{background:#1b2027}
 body.dark .mbd input[type=password]{background:#111418}
 body.dark .set-row{border-color:#2a323d}
 
+/* ============ 好友系统 ============ */
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 8px}
+.tab{flex:1;padding:9px 0;font-size:13px;font-weight:700;color:var(--muted);border-bottom:2px solid transparent}
+.tab.on{color:var(--ink);border-bottom-color:var(--green2)}
+.tab .cnt{font-size:11px;color:var(--muted);font-weight:600;margin-left:2px}
+.friend-item{display:flex;align-items:center;gap:10px;padding:10px 12px;position:relative}
+.friend-item:hover{background:#ececec}
+.friend-item .cinfo{flex:1;min-width:0}
+.friend-item .cnm{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.friend-item .cprev{font-size:12px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dots{width:30px;height:30px;border-radius:6px;font-size:18px;line-height:1;color:var(--muted);flex:0 0 30px}
+.dots:hover{background:#dedede;color:var(--ink)}
+.add-friend{display:flex;align-items:center;gap:8px;padding:11px 12px;cursor:pointer;font-size:13px;font-weight:700;color:#2f6fd0}
+.add-friend:hover{background:#ececec}
+.fmenu{position:fixed;z-index:250;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:5px;min-width:160px}
+.fmenu button{display:block;width:100%;text-align:left;padding:9px 12px;font-size:13px;border-radius:5px}
+.fmenu button:hover{background:#ececec}
+.pick-list{margin-top:8px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.pick{display:flex;align-items:center;gap:9px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}
+.pick:last-child{border-bottom:0}
+.pick input{width:16px;height:16px;accent-color:#2f7d4f}
+.flabel{font-size:12.5px;font-weight:700;color:var(--ink2);display:block}
+.tinput{width:100%;margin-top:8px;border:1.5px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13.5px;background:#fff;color:var(--ink)}
+.tinput:focus{border-color:var(--ink)}
+.mcol{max-width:min(62%,520px);display:flex;flex-direction:column;align-items:flex-start}
+.mcol .bubble{max-width:100%}
+.who{font-size:11px;color:var(--muted);margin:0 0 3px 2px}
+body.dark .friend-item:hover, body.dark .add-friend:hover, body.dark .fmenu button:hover, body.dark .dots:hover{background:#1d242c}
+body.dark .tinput{background:#111418}
+
 /* ============ 设置 ============ */
 .set-me{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .set-me .ava{width:52px;height:52px;flex-basis:52px;font-size:20px}
@@ -230,8 +260,13 @@ body.dark .sw{background:#2a323d;color:#c8d0dd}
       <button class="out" id="logoutBtn">退出</button>
     </div>
 
+    <div class="tabs">
+      <button class="tab on" id="tabChat">会话</button>
+      <button class="tab" id="tabFriend">好友<span class="cnt" id="fCnt"></span></button>
+    </div>
     <div class="search"><input id="q" placeholder="搜索会话"></div>
     <div class="chat-list" id="chatList"></div>
+    <div class="chat-list hide" id="friendList"></div>
   </aside>
 
   <section class="main" id="chatMain">
@@ -289,6 +324,61 @@ body.dark .sw{background:#2a323d;color:#c8d0dd}
   </div>
 </div>
 
+<!-- ============ 好友 ⋮ 菜单 ============ -->
+<div class="fmenu hide" id="fMenu">
+  <button data-act="info">查看好友信息</button>
+  <button data-act="group">组建群聊</button>
+</div>
+
+<!-- ============ 好友信息 ============ -->
+<div class="mask" id="mFriend">
+  <div class="modal">
+    <div class="mhd"><h2>好友信息</h2><button class="x" data-close>×</button></div>
+    <div class="mbd">
+      <div class="set-me">
+        <div class="ava" id="frAva">友</div>
+        <div>
+          <div class="set-name" id="frName">—</div>
+          <div class="set-sub" id="frLogin">—</div>
+        </div>
+      </div>
+      <div class="set-row" style="border-bottom:0"><span>签名</span><em id="frBio" style="font-style:normal;color:var(--muted);font-size:12.5px;text-align:right"></em></div>
+    </div>
+    <div class="mft">
+      <button class="cancel" id="frDel" style="color:#c0392b">删除好友</button>
+      <button class="ok" id="frMsg">发消息</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 组建群聊 ============ -->
+<div class="mask" id="mGroup">
+  <div class="modal">
+    <div class="mhd"><h2>组建群聊</h2><button class="x" data-close>×</button></div>
+    <div class="mbd">
+      <label class="flabel" for="grpName">群名称</label>
+      <input class="tinput" id="grpName" maxlength="20" placeholder="给群起个名字，如：MC 红石小队">
+      <div class="flabel" style="margin-top:14px">选择成员（<span id="grpSelCnt">0</span> 人）</div>
+      <div class="pick-list" id="grpPick"></div>
+      <div class="err" id="grpErr"></div>
+    </div>
+    <div class="mft"><button class="cancel" data-close>取消</button><button class="ok" id="grpGo">创建群聊</button></div>
+  </div>
+</div>
+
+<!-- ============ 添加好友 ============ -->
+<div class="mask" id="mAdd">
+  <div class="modal">
+    <div class="mhd"><h2>添加好友</h2><button class="x" data-close>×</button></div>
+    <div class="mbd">
+      <p>输入对方的 GitHub 用户名，能查到的话会自动带上他的头像和昵称。</p>
+      <input class="tinput" id="addLogin" placeholder="例如 torvalds" spellcheck="false" autocomplete="off">
+      <div class="err" id="addErr"></div>
+    </div>
+    <div class="mft"><button class="cancel" data-close>取消</button><button class="ok" id="addGo">添加</button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -333,13 +423,26 @@ function defaultChats(){
   ];
 }
 
+/* 演示用的几个好友 */
+function defaultFriends(){
+  return [
+    { id:'f1', login:'xiaoyu',      nm:'小语',       av:'语', color:'#2f6fd0', bio:'小语编程助手' },
+    { id:'f2', login:'laotie',      nm:'老铁',       av:'铁', color:'#7c5cff', bio:'MC 红石玩家' },
+    { id:'f3', login:'chuangke',    nm:'创客',       av:'创', color:'#1f7a4f', bio:'天河论坛活跃用户' },
+    { id:'f4', login:'tianhe_dev',  nm:'天河开发者', av:'开', color:'#e5a03d', bio:'工作台机器人' }
+  ];
+}
+
 var ST = load();
 function load(){
   try{
     var d = JSON.parse(localStorage.getItem(LSKEY)||'null');
-    if(d && d.chats) return d;
+    if(d && d.chats){
+      if(!d.friends) d.friends = defaultFriends();
+      return d;
+    }
   }catch(e){}
-  return { me:null, chats:defaultChats(), cur:null, dark:false };
+  return { me:null, chats:defaultChats(), friends:defaultFriends(), cur:null, dark:false };
 }
 function save(){ try{ localStorage.setItem(LSKEY, JSON.stringify(ST)); }catch(e){} }
 
@@ -469,6 +572,8 @@ function enterApp(){
   $('app').classList.remove('hide');
   renderMe();
   renderList();
+  renderFriends();
+  setTab('chat');
   if(!ST.cur) ST.cur = ST.chats[0].id;
   openChat(ST.cur);
 }
@@ -487,7 +592,10 @@ function renderMe(){
    会话列表
    ============================================================ */
 var searchQ = '';
-$('q').oninput = function(){ searchQ = this.value.trim().toLowerCase(); renderList(); };
+$('q').oninput = function(){
+  searchQ = this.value.trim().toLowerCase();
+  if(tab === 'friend') renderFriends(); else renderList();
+};
 
 function lastMsg(c){ return c.msgs.length ? c.msgs[c.msgs.length-1] : null; }
 
@@ -540,16 +648,40 @@ function bubbleTime(tm){
   return '<div class="tstamp">' + esc(tm) + '</div>';
 }
 
+function senderOf(c, m){
+  if(m.fid){
+    var f = friendById(m.fid);
+    if(f) return f;
+  }
+  return { nm: m.who || c.nm, av: c.av, color: c.color, avatar: c.avatar || '' };
+}
+
+function avaInner(o){
+  if(o.avatar) return '<img src="' + esc(o.avatar) + '" alt="">';
+  return esc((o.av || o.nm || '?').slice(0,1));
+}
+
 function renderMsgs(){
   var c = chatById(curId);
   if(!c) return;
   var box = $('msgs');
   box.innerHTML = c.msgs.map(function(m){
+    var grp = c.type === 'group' && !m.me;
+    var bg, inner;
+    if(m.me){
+      var myAv = ST.me && ST.me.avatar;
+      bg = myAv ? '' : 'background:#3a8ee6';
+      inner = myAv ? '<img src="' + esc(myAv) + '" alt="">' : esc((ST.me ? (ST.me.name||'我') : '我').slice(0,1));
+    } else {
+      var s = senderOf(c, m);
+      bg = s.avatar ? '' : 'background:' + (s.color || '#9aa5b1');
+      inner = avaInner(s);
+    }
+    var body = grp
+      ? '<div class="mcol"><div class="who">' + esc(senderOf(c,m).nm) + '</div><div class="bubble">' + esc(m.t) + '</div></div>'
+      : '<div class="bubble">' + esc(m.t) + '</div>';
     return '<div class="msg ' + (m.me?'me':'') + '">' +
-      '<div class="ava bavatar" style="' + (m.me && ST.me && ST.me.avatar ? '' : 'background:' + (m.me ? '#3a8ee6' : c.color)) + '">' +
-        (m.me && ST.me && ST.me.avatar ? '<img src="' + esc(ST.me.avatar) + '" alt="">' : esc(m.me ? (ST.me ? (ST.me.name||'我').slice(0,1) : '我') : c.av)) +
-      '</div>' +
-      '<div class="bubble">' + esc(m.t) + '</div>' +
+      '<div class="ava bavatar" style="' + bg + '">' + inner + '</div>' + body +
       '</div>';
   }).join('');
   box.scrollTop = box.scrollHeight;
@@ -569,14 +701,22 @@ function sendMsg(){
   inp.value = '';
   save(); renderMsgs(); renderList();
 
-  /* 假回复：对方“正在输入…”然后回一句 */
+  /* 假回复：对方“正在输入…”然后回一句（群里随机挑一个成员来回） */
+  var who = null;
+  if(c.type === 'group' && c.members && c.members.length){
+    var ms = c.members.map(friendById).filter(Boolean);
+    if(ms.length) who = ms[Math.floor(Math.random()*ms.length)];
+  }
   $('typing').classList.remove('hide');
-  $('typing').textContent = c.nm + ' 正在输入…';
+  $('typing').textContent = (who ? who.nm : c.nm) + ' 正在输入…';
   setTimeout(function(){
     $('typing').classList.add('hide');
-    var pool = c.replies && c.replies.length ? c.replies : ['收到'];
+    var pool = who ? ['+1','有道理','哈哈哈哈','回头我试试','来个截图看看']
+                   : (c.replies && c.replies.length ? c.replies : ['收到']);
     var r = pool[Math.floor(Math.random()*pool.length)];
-    c.msgs.push({ me:false, t:r, tm:nowHM() });
+    var nm = { me:false, t:r, tm:nowHM() };
+    if(who){ nm.who = who.nm; nm.fid = who.id; }
+    c.msgs.push(nm);
     save();
     if(curId === c.id) renderMsgs();
     else { c.unread = (c.unread||0) + 1; }
@@ -587,6 +727,204 @@ function sendMsg(){
 $('sendBtn').onclick = sendMsg;
 $('rInput').addEventListener('keydown', function(e){
   if((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); sendMsg(); }
+});
+
+/* ============================================================
+   好友系统：会话 / 好友 两个 tab；好友面板的 ⋮ 菜单
+   ============================================================ */
+var tab = 'chat';
+var PALETTE = ['#2f6fd0','#7c5cff','#1f7a4f','#e5a03d','#e5484d','#0f9b8e','#c2410c','#7c3aed'];
+function pickColor(){ return PALETTE[ST.friends.length % PALETTE.length]; }
+function friendById(id){ for(var i=0;i<ST.friends.length;i++) if(ST.friends[i].id===id) return ST.friends[i]; return null; }
+
+function setTab(t){
+  tab = t;
+  $('tabChat').classList.toggle('on', t==='chat');
+  $('tabFriend').classList.toggle('on', t==='friend');
+  $('chatList').classList.toggle('hide', t!=='chat');
+  $('friendList').classList.toggle('hide', t!=='friend');
+  $('q').placeholder = t==='chat' ? '搜索会话' : '搜索好友';
+  if(t==='friend') renderFriends(); else renderList();
+}
+$('tabChat').onclick = function(){ setTab('chat'); };
+$('tabFriend').onclick = function(){ setTab('friend'); };
+
+function renderFriends(){
+  $('fCnt').textContent = ST.friends.length ? '(' + ST.friends.length + ')' : '';
+  var arr = ST.friends.filter(function(f){
+    return !searchQ || (f.nm + ' ' + f.login).toLowerCase().indexOf(searchQ) >= 0;
+  });
+  var box = $('friendList');
+  box.innerHTML = '<div class="add-friend" data-addfriend="1">＋ 添加好友</div>' +
+    arr.map(function(f){
+      return '<div class="friend-item" data-fid="' + f.id + '">' +
+        '<div class="ava" style="' + (f.avatar ? '' : 'background:' + f.color) + '">' + avaInner(f) + '</div>' +
+        '<div class="cinfo">' +
+          '<div class="cnm">' + esc(f.nm) + '</div>' +
+          '<div class="cprev">@' + esc(f.login) + (f.bio ? ' · ' + esc(f.bio) : '') + '</div>' +
+        '</div>' +
+        '<button class="dots" data-dots="' + f.id + '" title="更多">⋮</button>' +
+        '</div>';
+    }).join('') +
+    (!arr.length ? '<div style="padding:20px;color:var(--muted);font-size:12.5px">没有找到好友</div>' : '');
+}
+
+$('friendList').addEventListener('click', function(e){
+  var add = e.target.closest('[data-addfriend]');
+  if(add){ openAddFriend(); return; }
+  var dots = e.target.closest('[data-dots]');
+  if(dots){ e.stopPropagation(); openFriendMenu(dots, dots.dataset.dots); return; }
+  var it = e.target.closest('[data-fid]');
+  if(it){ chatWithFriend(friendById(it.dataset.fid)); }
+});
+
+/* 和某个好友聊天：有现成会话就打开，没有就建一个 */
+function chatWithFriend(f){
+  if(!f) return;
+  var c = ST.chats.filter(function(x){ return x.fid === f.id || (!x.type && x.nm === f.nm); })[0];
+  if(!c){
+    c = { id: uid('c'), fid: f.id, nm: f.nm, sub: '@' + f.login, color: f.color, av: f.av, unread: 0,
+      msgs: [ { me:false, t:'嗨，我是' + f.nm + '。', tm: nowHM() } ],
+      replies: ['收到～', '好嘞', '这个我看看'] };
+    ST.chats.unshift(c); save();
+  } else if(!c.fid){ c.fid = f.id; save(); }
+  setTab('chat'); openChat(c.id);
+}
+
+/* ---- ⋮ 菜单 ---- */
+var menuFid = null;
+function openFriendMenu(btn, fid){
+  menuFid = fid;
+  var r = btn.getBoundingClientRect();
+  var m = $('fMenu');
+  m.classList.remove('hide');
+  var w = 168, h = m.offsetHeight || 92;
+  var vw = window.innerWidth || 360, vh = window.innerHeight || 640;
+  var x = Math.min(Math.max(8, r.right - w), vw - w - 8);
+  var y = Math.min(r.bottom + 6, vh - h - 8);
+  m.style.left = x + 'px';
+  m.style.top = y + 'px';
+}
+function closeFriendMenu(){ $('fMenu').classList.add('hide'); }
+document.addEventListener('click', function(e){
+  if(!e.target.closest('#fMenu') && !e.target.closest('[data-dots]')) closeFriendMenu();
+});
+$('fMenu').addEventListener('click', function(e){
+  var b = e.target.closest('[data-act]');
+  if(!b) return;
+  var fid = menuFid; closeFriendMenu();
+  if(b.dataset.act === 'info') openFriendInfo(fid);
+  else if(b.dataset.act === 'group') openGroup(fid);
+});
+
+/* ---- 好友信息 ---- */
+var frCur = null;
+function openFriendInfo(fid){
+  var f = friendById(fid);
+  if(!f) return;
+  frCur = f;
+  var a = $('frAva');
+  if(f.avatar) a.innerHTML = '<img src="' + esc(f.avatar) + '" alt="">';
+  else a.textContent = (f.av || f.nm || '友').slice(0,1);
+  $('frName').textContent = f.nm;
+  $('frLogin').textContent = '@' + f.login;
+  $('frBio').textContent = f.bio || '这个人很懒，什么都没写';
+  $('mFriend').classList.add('on');
+}
+$('frMsg').onclick = function(){
+  $('mFriend').classList.remove('on');
+  chatWithFriend(frCur);
+};
+$('frDel').onclick = function(){
+  if(!frCur) return;
+  if(!confirm('把 ' + frCur.nm + ' 从好友里删掉？')) return;
+  var nm = frCur.nm;
+  ST.friends = ST.friends.filter(function(x){ return x.id !== frCur.id; });
+  ST.chats = ST.chats.filter(function(x){ return x.fid !== frCur.id; });
+  save();
+  $('mFriend').classList.remove('on');
+  renderFriends();
+  renderList();
+  toast('已删除好友 ' + nm);
+};
+
+/* ---- 组建群聊 ---- */
+function openGroup(preFid){
+  $('grpName').value = '';
+  $('grpErr').textContent = '';
+  $('grpPick').innerHTML = ST.friends.map(function(f){
+    var chk = f.id === preFid ? ' checked' : '';
+    return '<label class="pick"><input type="checkbox" value="' + f.id + '"' + chk + '>' +
+      '<div class="ava sm" style="' + (f.avatar ? '' : 'background:' + f.color) + '">' + avaInner(f) + '</div>' +
+      '<span>' + esc(f.nm) + ' <em style="font-style:normal;color:var(--muted);font-size:11.5px">@' + esc(f.login) + '</em></span>' +
+      '</label>';
+  }).join('') || '<div style="padding:14px;color:var(--muted);font-size:12.5px">还没有好友，先加个好友吧</div>';
+  updateGrpCnt();
+  $('mGroup').classList.add('on');
+}
+function pickedFriends(){
+  var ids = [].slice.call($('grpPick').querySelectorAll('input:checked')).map(function(i){ return i.value; });
+  return ids.map(friendById).filter(Boolean);
+}
+function updateGrpCnt(){ $('grpSelCnt').textContent = pickedFriends().length; }
+$('grpPick').addEventListener('change', updateGrpCnt);
+$('grpGo').onclick = function(){
+  var err = $('grpErr'); err.textContent = '';
+  var fs = pickedFriends();
+  if(fs.length < 1){ err.textContent = '至少勾选一个好友'; return; }
+  var nm = $('grpName').value.trim() || (fs.slice(0,3).map(function(f){ return f.nm; }).join('、') + ' 的群');
+  var g = {
+    id: uid('g'), type: 'group', nm: nm.slice(0,20), sub: fs.length + ' 人',
+    members: fs.map(function(f){ return f.id; }), color: '#7c5cff', av: '群', unread: 0,
+    msgs: [ { me:false, who:'系统', t:'群聊已创建，成员：' + fs.map(function(f){ return f.nm; }).join('、'), tm: nowHM() } ]
+  };
+  ST.chats.unshift(g);
+  save();
+  $('mGroup').classList.remove('on');
+  setTab('chat');
+  openChat(g.id);
+  toast('群聊「' + g.nm + '」已创建');
+};
+
+/* ---- 添加好友 ---- */
+function openAddFriend(){
+  $('addLogin').value = '';
+  $('addErr').textContent = '';
+  $('mAdd').classList.add('on');
+  setTimeout(function(){ $('addLogin').focus(); }, 60);
+}
+$('addGo').onclick = async function(){
+  var btn = this;
+  var u = $('addLogin').value.trim().replace(/^@/, '');
+  var err = $('addErr'); err.textContent = '';
+  if(!/^[A-Za-z0-9-]{1,39}$/.test(u)){ err.textContent = 'GitHub 用户名只能包含字母、数字和 -'; return; }
+  if(ST.friends.some(function(f){ return f.login.toLowerCase() === u.toLowerCase(); })){ err.textContent = '已经是好友了'; return; }
+  btn.disabled = true; btn.textContent = '查找中…';
+  var f = { id: uid('f'), login: u, nm: u, av: u.slice(0,1).toUpperCase(), color: pickColor(), bio: 'GitHub 好友', avatar: '' };
+  try{
+    var r = await fetch('https://api.github.com/users/' + encodeURIComponent(u), { headers:{ 'Accept':'application/vnd.github+json' } });
+    if(r.status === 404) throw new Error('GitHub 上没找到这个用户');
+    if(r.ok){
+      var j = await r.json();
+      f.nm = j.name || j.login || u;
+      f.avatar = j.avatar_url || '';
+      f.bio = j.bio || 'GitHub 好友';
+    }
+  }catch(e){
+    if(/没找到/.test(e.message || '')){
+      err.textContent = e.message; btn.disabled = false; btn.textContent = '添加'; return;
+    }
+    /* 网络不通 / 被限流：照常加为好友，只是没头像 */
+  }
+  ST.friends.push(f);
+  save();
+  $('mAdd').classList.remove('on');
+  renderFriends();
+  btn.disabled = false; btn.textContent = '添加';
+  toast('已添加好友 @' + f.login);
+};
+$('addLogin').addEventListener('keydown', function(e){
+  if(e.key === 'Enter') $('addGo').click();
 });
 
 /* ============================================================
